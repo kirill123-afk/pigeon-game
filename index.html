@@ -198,7 +198,6 @@
   }
   #hudCoins:active { transform:scale(.95); }
 
-  /* Кнопка "В МЕНЮ" - pill-стиль */
   #btnBack {
     position:absolute; top:max(14px, env(safe-area-inset-top)); right:16px;
     height:44px; border-radius:22px; padding:0 22px;
@@ -285,6 +284,7 @@
   #btnDown { right: calc(max(20px, env(safe-area-inset-right)) + 19px); bottom: 200px; }
   #btnSit { right: calc(max(20px, env(safe-area-inset-right)) + 19px); bottom: 264px; }
   #btnFight { right: calc(max(20px, env(safe-area-inset-right)) + 19px); bottom: 328px; }
+  #btnRide { right: calc(max(20px, env(safe-area-inset-right)) + 19px); bottom: 392px; }
 
   #btnFight.duel-ready {
     border-color: #ff4444;
@@ -296,12 +296,10 @@
     50% { box-shadow: 0 0 32px rgba(255,68,68,1), 0 4px 0 rgba(0,0,0,.3); }
   }
 
-  /* Скрыть мобильные кнопки на устройствах с мышью */
   @media (hover: hover) and (pointer: fine) {
     .mobile-btn { display: none; }
   }
 
-  /* ЛАНДШАФТНЫЙ РЕЖИМ НА ТЕЛЕФОНЕ - кнопки вписываются в экран */
   @media (max-height: 500px) and (orientation: landscape) {
     .mobile-btn { width:44px; height:44px; font-size:18px; border-width:1.5px; }
     .mobile-btn .label { display: none; }
@@ -309,6 +307,7 @@
     #btnDown { right: calc(max(16px, env(safe-area-inset-right)) + 12px); bottom: 140px; }
     #btnSit { right: calc(max(16px, env(safe-area-inset-right)) + 12px); bottom: 190px; }
     #btnFight { right: calc(max(16px, env(safe-area-inset-right)) + 12px); bottom: 240px; }
+    #btnRide { right: calc(max(16px, env(safe-area-inset-right)) + 12px); bottom: 290px; }
     #btnPoop { width:68px; height:68px; font-size:30px; right: max(16px, env(safe-area-inset-right)); bottom: 16px; }
     #ammoWrap { bottom: 8px; width: min(42vw, 200px); }
     #ammoBar { height: 9px; }
@@ -320,12 +319,12 @@
     #coinMenu { padding: 6px 14px; font-size: 14px; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: none; }
   }
 
-  /* Очень маленькие экраны */
   @media (max-height: 400px) {
     #btnUp { bottom: 80px; }
     #btnDown { bottom: 125px; }
     #btnSit { bottom: 170px; }
     #btnFight { bottom: 215px; }
+    #btnRide { bottom: 260px; }
     #btnPoop { width: 60px; height: 60px; font-size: 26px; }
   }
 
@@ -436,7 +435,7 @@
 <div class="panel" id="cheatPanel">
   <div class="panel-content">
     <h2 style="color:#ff4444;">СЕКРЕТНЫЕ КОДЫ</h2>
-    <div class="hint">Введите код и нажмите ОК</div>
+    <div class="hint">Введите код и нажмите ОК (или Enter)</div>
     <input id="cheatInput" type="text" placeholder="Введите код..." />
     <button id="btnApplyCheat" class="btn btn-primary" style="width:100%;">ПРИМЕНИТЬ</button>
     <button class="btn closeBtn" data-close style="margin-top:10px;">ЗАКРЫТЬ</button>
@@ -460,7 +459,7 @@
 <div id="gameUI">
   <div id="hudCoins"><span class="coin-ico"></span><span id="hudCoinsVal">0</span></div>
   <button id="btnBack">В МЕНЮ</button>
-  <div id="hint">Space/Ctrl — высота • E — какать • Q — сесть • F — драка</div>
+  <div id="hint">Space/Ctrl — высота • E — какать • Q — сесть • F — драка • R — в машину</div>
   <div id="ammoWrap">
     <div id="ammoTxt">💩 10 / 10</div>
     <div id="ammoBar"><div id="ammoFill"></div></div>
@@ -472,6 +471,7 @@
   <button class="mobile-btn" id="btnDown" aria-label="Вниз">▼<span class="label">ВНИЗ</span></button>
   <button class="mobile-btn" id="btnSit" aria-label="Сесть">🪑<span class="label">СЕСТЬ</span></button>
   <button class="mobile-btn" id="btnFight" aria-label="Драка">⚔️<span class="label">ДРАКА</span></button>
+  <button class="mobile-btn" id="btnRide" aria-label="Сесть на машину">🚗<span class="label">ЕХАТЬ</span></button>
 </div>
 
 <div id="duelUI">
@@ -596,7 +596,8 @@ const DEFAULT_SAVE = {
   coins: 0, skin: 'classic', owned: ['classic'],
   up: { capacity: 0, regen: 0, speed: 0, luck: 0, radius: 0, crit: 0 },
   playerName: '', totalHits: 0,
-  permSpeedBoost: 1.0
+  permSpeedBoost: 1.0,
+  poopFast: false
 };
 let save;
 try { save = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { save = {}; }
@@ -607,6 +608,7 @@ if (!save.owned.includes('classic')) save.owned.push('classic');
 if (typeof save.playerName !== 'string') save.playerName = '';
 if (typeof save.totalHits !== 'number') save.totalHits = 0;
 if (typeof save.permSpeedBoost !== 'number') save.permSpeedBoost = 1.0;
+if (typeof save.poopFast !== 'boolean') save.poopFast = false;
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
 let syncTimeout = null;
@@ -741,9 +743,10 @@ const UPGRADES = [
 function currentSkin() { return SKINS.find(s => s.id === save.skin) || SKINS[0]; }
 function getStats() {
   const sk = currentSkin();
+  const fastMul = save.poopFast ? 10 : 1; // чит fastpoop: x10 реген
   return { 
     maxAmmo: 10 + save.up.capacity * 4, 
-    regen: 0.8 * (1 + save.up.regen * 0.25), 
+    regen: 0.8 * (1 + save.up.regen * 0.25) * fastMul, 
     speed: 22 * (1 + save.up.speed * 0.10) * sk.speedMul * save.permSpeedBoost, 
     coinMul: sk.boost, 
     coinPerHit: 2 + save.up.luck,
@@ -957,7 +960,6 @@ menuSW1.rotation.x = -Math.PI / 2; menuSW1.position.set(0, 0.03, -7.5); menuScen
 const menuSW2 = new THREE.Mesh(new THREE.PlaneGeometry(100, 5), menuSidewalkMat);
 menuSW2.rotation.x = -Math.PI / 2; menuSW2.position.set(0, 0.03, -22.5); menuScene.add(menuSW2);
 
-// Меню-здания с КРЫШАМИ
 const sharedWinMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: winTexShared, roughness: 0.9 });
 const sharedRoofMat = new THREE.MeshStandardMaterial({ color: 0x5a6270, roughness: 0.95 });
 for (let i = -5; i <= 5; i++) {
@@ -965,7 +967,6 @@ for (let i = -5; i <= 5; i++) {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 10), sharedWinMat);
   b.position.set(i * 12, h/2, -28);
   menuScene.add(b);
-  // Крыша
   const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 1.2, 11), sharedRoofMat);
   roof.position.set(i * 12, h + 0.6, -28);
   menuScene.add(roof);
@@ -1173,11 +1174,9 @@ const sharedBuildingMat = new THREE.MeshStandardMaterial({
 });
 buildingWindowMats.push(sharedBuildingMat);
 
-// ЗДАНИЕ + КРЫША
 function queueBuilding(cx, cz, w, d, h) {
   const bGeo = new THREE.BoxGeometry(w, h, d); bGeo.translate(cx, h / 2, cz);
   staticGeos.buildings.push(bGeo);
-  // Крыша (плоский парапет, немного шире здания)
   const roofGeo = new THREE.BoxGeometry(w + 1.0, 1.2, d + 1.0); roofGeo.translate(cx, h + 0.6, cz);
   staticGeos.roofs.push(roofGeo);
   buildingColliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY: h + 1.2 });
@@ -1241,10 +1240,8 @@ mergeAndAdd(staticGeos.lampHead, new THREE.MeshStandardMaterial({ color: 0xfff3c
 mergeAndAdd(staticGeos.bench, new THREE.MeshStandardMaterial({ color: 0x8b5a2b }));
 mergeAndAdd(staticGeos.busStop, new THREE.MeshStandardMaterial({ color: 0x3498db }));
 mergeAndAdd(staticGeos.buildings, sharedBuildingMat);
-// КРЫШИ отдельным мешем
 mergeAndAdd(staticGeos.roofs, new THREE.MeshStandardMaterial({ color: 0x5a6270, roughness: 0.95 }));
 
-// Облака
 const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.9, fog: false });
 for (let i = 0; i < 8; i++) {
   const g = new THREE.Group();
@@ -1255,7 +1252,6 @@ for (let i = 0; i < 8; i++) {
   g.position.set((Math.random() - 0.5) * 600, 90 + Math.random() * 30, (Math.random() - 0.5) * 600); gameScene.add(g);
 }
 
-// Стаи птиц
 const flocks = [];
 for (let f = 0; f < 3; f++) {
   const flock = { birds: [], center: new THREE.Vector3((Math.random()-0.5)*300, 50+Math.random()*30, (Math.random()-0.5)*300) };
@@ -1266,39 +1262,30 @@ for (let f = 0; f < 3; f++) {
   flocks.push(flock);
 }
 
-// САМОЛЁТЫ - теперь они ЛЕТЯТ
 const planes = [];
 for (let i = 0; i < 3; i++) {
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.4, metalness: 0.3 });
   const wingMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.5 });
-  
-  // Корпус
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 10, 6), bodyMat);
   body.rotation.x = Math.PI / 2; g.add(body);
-  // Нос
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2, 6), bodyMat);
   nose.rotation.x = -Math.PI / 2; nose.position.z = 6; g.add(nose);
-  // Крылья
   const wings = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 2.5), wingMat);
   wings.position.z = 0.5; g.add(wings);
-  // Хвост
   const tail = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 1), wingMat);
   tail.position.z = -4; g.add(tail);
-  // Хвостовой плавник
   const fin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 1.5), wingMat);
   fin.position.set(0, 1, -4); g.add(fin);
-  
   const speed = 25 + Math.random() * 20;
   const y = 100 + Math.random() * 60;
   const z = (Math.random() - 0.5) * 600;
   g.position.set(-600, y, z);
-  g.rotation.y = Math.PI / 2; // смотрит вправо (вдоль +X)
+  g.rotation.y = Math.PI / 2;
   gameScene.add(g);
   planes.push({ mesh: g, speed, y, z });
 }
 
-// МАШИНЫ - теперь с КРУТЯЩИМИСЯ колёсами и ободами
 const CAR_COLORS = [0xe74c3c, 0x3498db, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0xecf0f1, 0x34495e, 0xe67e22, 0xd35400];
 const cars = [];
 function makeCar() {
@@ -1306,8 +1293,6 @@ function makeCar() {
   const mat = new THREE.MeshStandardMaterial({ color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)], roughness: 0.35, metalness: 0.4 });
   const bodyM = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 4.5), mat); bodyM.position.y = 0.7; g.add(bodyM);
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 2.0), new THREE.MeshStandardMaterial({ color: 0x9fd2ff, roughness: 0.1, metalness: 0.7 })); cabin.position.set(0, 1.4, -0.2); g.add(cabin);
-  
-  // Колёса с ободами
   const wheelGroups = [];
   const wheelMat = new THREE.MeshStandardMaterial({color:0x111111, roughness:0.9});
   const rimMat = new THREE.MeshStandardMaterial({color:0xcccccc, roughness:0.35, metalness:0.7});
@@ -1315,45 +1300,52 @@ function makeCar() {
     const wg = new THREE.Group();
     wg.position.set(sx * 1.1, 0.45, sz * 1.5);
     g.add(wg);
-    
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 10), wheelMat);
-    wheel.rotation.z = Math.PI / 2;
-    wg.add(wheel);
-    
+    wheel.rotation.z = Math.PI / 2; wg.add(wheel);
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.37, 6), rimMat);
-    rim.rotation.z = Math.PI / 2;
-    wg.add(rim);
-    
+    rim.rotation.z = Math.PI / 2; wg.add(rim);
     wheelGroups.push(wg);
   }
   g.userData.wheels = wheelGroups;
-  
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8cc, emissive: 0xffe87a, emissiveIntensity: 0 });
   const headL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 4, 3), headMat); headL.position.set(-0.7, 0.7, 2.3); g.add(headL);
   const headR = new THREE.Mesh(new THREE.SphereGeometry(0.2, 4, 3), headMat); headR.position.set(0.7, 0.7, 2.3); g.add(headR);
   g.userData.headlights = [headL, headR];
   return g;
 }
+
+/* ===== МАШИНЫ: ТОЛЬКО ПО ПРАВОЙ СТОРОНЕ ===== */
+/* В правостороннем движении: если едешь вдоль +Z, правая полоса это x = roadC - lane
+   Если вдоль -Z — x = roadC + lane. То же для оси X. Так две встречные машины
+   никогда не окажутся на одной полосе. */
 for (let i = 0; i < 12; i++) {
   const mesh = makeCar();
   const alongZ = Math.random() > 0.5;
   const roadC = roadCoords[Math.floor(Math.random() * roadCoords.length)];
-  const lane = (Math.random() > 0.5 ? 1 : -1) * (3 + Math.random() * 2);
+  const lane = 3 + Math.random() * 2;          // всегда положительная — только правая сторона
   const dirSign = Math.random() > 0.5 ? 1 : -1;
-  const car = { mesh, alongZ, dirSign, speed: 18+Math.random()*15, roadC, lane, boost: 0 };
-  if (alongZ) { mesh.position.set(roadC + lane * -dirSign, 0, (Math.random() * 2 - 1) * WORLD); mesh.rotation.y = dirSign > 0 ? 0 : Math.PI; }
-  else { mesh.position.set((Math.random() * 2 - 1) * WORLD, 0, roadC + lane * dirSign); mesh.rotation.y = dirSign > 0 ? Math.PI / 2 : -Math.PI / 2; }
-  gameScene.add(mesh); cars.push(car);
+  const speed = 18 + Math.random() * 15;
+  const car = {
+    mesh, alongZ, dirSign, speed, baseSpeed: speed,
+    roadC, lane, boost: 0
+  };
+  if (alongZ) {
+    mesh.position.set(roadC - lane * dirSign, 0, (Math.random() * 2 - 1) * WORLD);
+    mesh.rotation.y = dirSign > 0 ? 0 : Math.PI;
+  } else {
+    mesh.position.set((Math.random() * 2 - 1) * WORLD, 0, roadC - lane * dirSign);
+    mesh.rotation.y = dirSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+  }
+  gameScene.add(mesh);
+  cars.push(car);
 }
 
-// Автобусы
 const buses = [];
 for (let i = 0; i < 2; i++) {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffaa00, roughness: 0.4 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 9), mat); body.position.y = 1.5; g.add(body);
   const windows = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.8, 7), new THREE.MeshStandardMaterial({color:0x9fd2ff})); windows.position.set(0, 2.45, 0); g.add(windows);
-  
   const wheelGroups = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const wg = new THREE.Group();
@@ -1366,7 +1358,6 @@ for (let i = 0; i < 2; i++) {
     wheelGroups.push(wg);
   }
   g.userData.wheels = wheelGroups;
-  
   const alongZ = i % 2 === 0;
   const roadC = roadCoords[Math.floor(Math.random() * roadCoords.length)];
   const dirSign = Math.random() > 0.5 ? 1 : -1;
@@ -1381,7 +1372,6 @@ for (let bi = 0; bi < roadCoords.length - 1; bi++) {
   }
 }
 
-// Люди
 const people = [];
 for (let i = 0; i < 15; i++) {
   const mesh = makePerson();
@@ -1400,6 +1390,7 @@ let gamePigeonObj = null, gamePigeon = null;
 const pigeonVel = new THREE.Vector3();
 let pigeonY = 18;
 let sitting = false;
+let ridingCar = null; // езда на машине
 
 const ALT_MIN = 4;
 const ALT_MAX = 80;
@@ -1436,16 +1427,14 @@ let origCamPos = new THREE.Vector3();
 const duelProjectiles = [];
 
 function startDuel(npc) {
-  if (sitting || duelState) return;
+  if (sitting || ridingCar || duelState) return;
   playSound('squawk');
   origCamPos.copy(gameCam.position);
   duelState = { npc, playerHp: 100, npcHp: 100, shootTimer: 1.0 };
-  
   const midY = 15; const midZ = gamePigeon.position.z;
   gamePigeon.position.set(-5, midY, midZ); npc.mesh.position.set(5, midY, midZ);
   gamePigeon.rotation.set(0, -Math.PI/2, 0); npc.mesh.rotation.set(0, Math.PI/2, 0);
   gameCam.position.set(0, midY + 2, midZ + 14); gameCam.lookAt(0, midY, midZ);
-  
   duelUI.classList.add('on');
   duelPBar.style.width = '100%';
   duelEBar.style.width = '100%';
@@ -1533,7 +1522,19 @@ const hintEl = document.getElementById('hint');
 const btnLeaderboard = document.getElementById('btnLeaderboard');
 const lbHint = document.getElementById('lbHint');
 
-function refreshCoins() { coinMenuVal.textContent = save.coins; hudCoinsVal.textContent = save.coins; }
+/* ===== ФОРМАТИРОВАНИЕ МОНЕТ (для миллиарда) ===== */
+function formatCoins(n) {
+  n = Math.floor(n);
+  if (n >= 1e9) return (n/1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (n >= 1e5) return (n/1e3).toFixed(0) + 'K';
+  return String(n);
+}
+
+function refreshCoins() { 
+  coinMenuVal.textContent = formatCoins(save.coins); 
+  hudCoinsVal.textContent = formatCoins(save.coins); 
+}
 const COIN_SPAN = '<span class="coin-ico"></span>';
 
 function escapeHtml(s) {
@@ -1559,7 +1560,7 @@ function renderSkins() {
     const btn = document.createElement('button'); btn.className = 'cbtn' + (equipped ? ' equipped' : '');
     if (equipped) { btn.textContent = '✓'; btn.disabled = true; }
     else if (owned) { btn.textContent = 'НАДЕТЬ'; }
-    else { btn.innerHTML = COIN_SPAN + sk.price; btn.disabled = save.coins < sk.price; }
+    else { btn.innerHTML = COIN_SPAN + formatCoins(sk.price); btn.disabled = save.coins < sk.price; }
     btn.onclick = () => {
       if (equipped) return;
       if (owned) save.skin = sk.id;
@@ -1580,7 +1581,7 @@ function renderUpgrades() {
     const info = document.createElement('div'); info.className = 'cinfo'; info.innerHTML = `<div class="cname">${u.name} <span class="lvl">ур. ${lvl}/${u.max}</span></div><div class="cdesc">${maxed ? 'Максимальный уровень' : u.desc(lvl)}</div>`;
     const btn = document.createElement('button'); btn.className = 'cbtn';
     if (maxed) { btn.textContent = 'MAX'; btn.disabled = true; }
-    else { btn.innerHTML = COIN_SPAN + cost; btn.disabled = save.coins < cost; }
+    else { btn.innerHTML = COIN_SPAN + formatCoins(cost); btn.disabled = save.coins < cost; }
     btn.onclick = () => {
       const c = u.cost(save.up[u.id] || 0);
       if (save.coins < c || (save.up[u.id] || 0) >= u.max) return;
@@ -1605,7 +1606,7 @@ function renderLeaderboard() {
     if (REAL_PLAYERS.length === 0) { list.innerHTML = '<div style="color:#8fa4c0; text-align:center; margin-top:20px;">Пока нет игроков. Будьте первым!</div>'; return; }
     REAL_PLAYERS.forEach((e, i) => {
       const card = document.createElement('div'); card.className = 'card' + (e.name === save.playerName ? ' equipped' : '');
-      card.innerHTML = `<div class="rank">${i + 1}</div><div class="cinfo"><div class="cname">${escapeHtml(e.name)}</div><div class="cdesc">${e.hits || 0} попаданий</div></div><div class="leaderCoins">${COIN_SPAN}${e.coins}</div>`;
+      card.innerHTML = `<div class="rank">${i + 1}</div><div class="cinfo"><div class="cname">${escapeHtml(e.name)}</div><div class="cdesc">${e.hits || 0} попаданий</div></div><div class="leaderCoins">${COIN_SPAN}${formatCoins(e.coins)}</div>`;
       list.appendChild(card);
     });
   }).catch((error) => {
@@ -1673,32 +1674,22 @@ document.getElementById('btnSaveCode').onclick = () => {
   savePanel.classList.add('open');
 };
 
-document.getElementById('btnCopyCode').onclick = () => {
-  const txt = document.getElementById('exportCode');
-  txt.select(); txt.setSelectionRange(0, 99999);
-  document.execCommand('copy');
-  alert('Код скопирован!');
-};
+/* ===== ЧИТ-КОДЫ (Enter + залпом) ===== */
+function cheatToast(msg) {
+  const el = document.createElement('div');
+  el.className = 'pop';
+  el.style.left = '50%';
+  el.style.top = '30%';
+  el.style.fontSize = '16px';
+  el.style.whiteSpace = 'nowrap';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+}
 
-document.getElementById('btnLoadCode').onclick = () => {
-  const code = document.getElementById('importCode').value.trim();
-  if (!code) return;
-  try {
-    const decoded = JSON.parse(decodeURIComponent(escape(atob(code))));
-    if (decoded && typeof decoded.coins === 'number') {
-      save = decoded;
-      save.up = Object.assign({}, DEFAULT_SAVE.up, save.up || {});
-      if (!Array.isArray(save.owned)) save.owned = ['classic'];
-      if (typeof save.permSpeedBoost !== 'number') save.permSpeedBoost = 1.0;
-      persist(); refreshCoins(); renderSkins(); renderUpgrades(); buildMenuPigeon(); buildGamePigeon();
-      alert('Прогресс загружен!');
-      savePanel.classList.remove('open');
-    } else { alert('Неверный формат кода.'); }
-  } catch (e) { alert('Ошибка при загрузке: ' + e.message); }
-};
-
-document.getElementById('btnApplyCheat').onclick = () => {
-  const code = document.getElementById('cheatInput').value.trim().toLowerCase();
+function applyCheatCode(rawCode) {
+  const code = (rawCode || '').trim().toLowerCase();
+  if (!code) return '';
   let msg = '';
   
   const skinCodes = {
@@ -1725,10 +1716,24 @@ document.getElementById('btnApplyCheat').onclick = () => {
     persist(); renderUpgrades();
     msg = 'Все улучшения максимальны!';
   }
-  else if (code === 'infiniteammo') { infiniteAmmo = true; msg = 'Бесконечный помёт активирован!'; }
+  else if (code === 'infiniteammo' || code === 'infinite' || code === 'ammo') { infiniteAmmo = true; msg = 'Бесконечный помёт активирован!'; }
   else if (code === 'million') { save.coins += 1000000; persist(); refreshCoins(); msg = '+1 000 000 монет!'; }
+  else if (code === 'billion' || code === 'миллиард') {
+    save.coins = 1000000000;
+    persist(); refreshCoins();
+    syncScoreToCloud();
+    msg = '💰 +1 000 000 000 монет!';
+  }
   else if (code === 'moneyrain') { save.coins += 5000; persist(); refreshCoins(); msg = '+5000 монет!'; }
   else if (code === 'speeddemon') { save.permSpeedBoost = 2.0; persist(); msg = 'Скорость x2 навсегда!'; }
+  else if (code === 'fastpoop' || code === 'turbo' || code === 'быстро') {
+    save.poopFast = true; persist();
+    msg = '💨 Турбо-каканье x10!';
+  }
+  else if (code === 'slowpoop' || code === 'normal') {
+    save.poopFast = false; persist();
+    msg = '🐌 Обычное каканье';
+  }
   else if (code === 'developer') {
     save.owned = SKINS.map(s => s.id);
     for (let key in save.up) save.up[key] = 8;
@@ -1743,10 +1748,50 @@ document.getElementById('btnApplyCheat').onclick = () => {
       msg = 'Прогресс сброшен.';
     } else { msg = 'Отменено.'; }
   }
-  else { msg = 'Неверный код!'; }
+  else { msg = '❌ Неверный код: ' + code; }
   
-  alert(msg);
-  document.getElementById('cheatInput').value = '';
+  return msg;
+}
+
+function applyCheatFromInput() {
+  const inp = document.getElementById('cheatInput');
+  const msg = applyCheatCode(inp.value);
+  inp.value = '';
+  inp.focus(); // остаёмся в поле — можно вводить залпом
+  if (msg) cheatToast(msg);
+}
+
+document.getElementById('btnApplyCheat').onclick = applyCheatFromInput;
+document.getElementById('cheatInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    applyCheatFromInput();
+  }
+});
+
+document.getElementById('btnCopyCode').onclick = () => {
+  const txt = document.getElementById('exportCode');
+  txt.select(); txt.setSelectionRange(0, 99999);
+  document.execCommand('copy');
+  alert('Код скопирован!');
+};
+
+document.getElementById('btnLoadCode').onclick = () => {
+  const code = document.getElementById('importCode').value.trim();
+  if (!code) return;
+  try {
+    const decoded = JSON.parse(decodeURIComponent(escape(atob(code))));
+    if (decoded && typeof decoded.coins === 'number') {
+      save = decoded;
+      save.up = Object.assign({}, DEFAULT_SAVE.up, save.up || {});
+      if (!Array.isArray(save.owned)) save.owned = ['classic'];
+      if (typeof save.permSpeedBoost !== 'number') save.permSpeedBoost = 1.0;
+      if (typeof save.poopFast !== 'boolean') save.poopFast = false;
+      persist(); refreshCoins(); renderSkins(); renderUpgrades(); buildMenuPigeon(); buildGamePigeon();
+      alert('Прогресс загружен!');
+      savePanel.classList.remove('open');
+    } else { alert('Неверный формат кода.'); }
+  } catch (e) { alert('Ошибка при загрузке: ' + e.message); }
 };
 
 document.querySelectorAll('[data-close]').forEach(b => { 
@@ -1773,7 +1818,7 @@ function finishTransition() {
 document.getElementById('btnBack').onclick = () => { exitToMenu(); };
 function exitToMenu() {
   mode = 'menu'; gameUI.classList.remove('on'); menuUI.style.display = 'flex'; coinMenu.style.display = 'flex'; btnLeaderboard.style.display = '';
-  menuButtons.classList.remove('hidden'); reticleGroup.visible = false; sitting = false; duelUI.classList.remove('on'); duelState = null;
+  menuButtons.classList.remove('hidden'); reticleGroup.visible = false; sitting = false; ridingCar = null; duelUI.classList.remove('on'); duelState = null;
   for (const p of poops) gameScene.remove(p.mesh); poops.length = 0;
   for (const p of particles) gameScene.remove(p.mesh); particles.length = 0;
   for (const p of duelProjectiles) gameScene.remove(p.mesh); duelProjectiles.length = 0;
@@ -1784,7 +1829,7 @@ function exitToMenu() {
 
 function enterGame() {
   const st = getStats();
-  ammo = st.maxAmmo; coinsEarned = 0; gameTime = 0; pigeonVel.set(0, 0, 0); pigeonY = 18; sitting = false;
+  ammo = st.maxAmmo; coinsEarned = 0; gameTime = 0; pigeonVel.set(0, 0, 0); pigeonY = 18; sitting = false; ridingCar = null;
   gamePigeon.position.set(0, 18, 0); gamePigeon.rotation.set(0, 0, 0);
   camYaw = 0; camPitch = 0.5;
   const offX = Math.sin(camYaw) * Math.cos(camPitch) * CAM_DIST; const offY = Math.sin(camPitch) * CAM_DIST; const offZ = Math.cos(camYaw) * Math.cos(camPitch) * CAM_DIST;
@@ -1798,7 +1843,7 @@ function enterGame() {
 
 function updateHUD() {
   const st = getStats();
-  hudCoinsVal.textContent = save.coins; 
+  hudCoinsVal.textContent = formatCoins(save.coins); 
   ammoTxt.textContent = infiniteAmmo ? `💩 ∞` : `💩 ${Math.floor(ammo)} / ${st.maxAmmo}`;
   ammoFill.style.width = infiniteAmmo ? '100%' : Math.min(100, (ammo / st.maxAmmo) * 100) + '%'; 
   btnPoop.classList.toggle('empty', !infiniteAmmo && ammo < 1);
@@ -1810,6 +1855,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyQ' && mode === 'game' && !e.repeat) { trySit(); return; }
   if (e.code === 'KeyE' && mode === 'game' && !e.repeat) { firePoop(); return; }
   if (e.code === 'KeyF' && mode === 'game' && !e.repeat) { tryFight(); return; }
+  if (e.code === 'KeyR' && mode === 'game' && !e.repeat) { toggleRide(); return; }
   keys[e.code] = true;
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -1828,6 +1874,7 @@ const btnUp = document.getElementById('btnUp');
 const btnDown = document.getElementById('btnDown');
 const btnSit = document.getElementById('btnSit');
 const btnFight = document.getElementById('btnFight');
+const btnRide = document.getElementById('btnRide');
 
 btnUp.addEventListener('pointerdown', e => {
   e.preventDefault(); btnUp.classList.add('pressed');
@@ -1847,9 +1894,44 @@ btnDown.addEventListener('pointercancel', () => { btnDown.classList.remove('pres
 
 btnSit.addEventListener('click', (e) => { e.preventDefault(); if (mode === 'game') trySit(); });
 btnFight.addEventListener('click', (e) => { e.preventDefault(); if (mode === 'game') tryFight(); });
+btnRide.addEventListener('click', (e) => { e.preventDefault(); if (mode === 'game') toggleRide(); });
+
+/* ===== ЕЗДА НА МАШИНЕ ===== */
+function findNearestCar(maxDist) {
+  maxDist = maxDist || 12;
+  const p = gamePigeon.position;
+  let nearest = null, nd = maxDist;
+  for (const car of cars) {
+    const d = Math.hypot(car.mesh.position.x - p.x, car.mesh.position.z - p.z);
+    if (d < nd) { nd = d; nearest = car; }
+  }
+  return nearest;
+}
+
+function toggleRide() {
+  if (mode !== 'game') return;
+  if (duelState) return;
+
+  if (ridingCar) {
+    ridingCar = null;
+    cheatToast('👋 Слез с машины');
+    return;
+  }
+
+  const car = findNearestCar(12);
+  if (car) {
+    ridingCar = car;
+    sitting = false;
+    pigeonVel.set(0, 0, 0);
+    playSound('squawk');
+    cheatToast('🚗 Погнали!');
+  } else {
+    cheatToast('Нет машины рядом — подлети ближе');
+  }
+}
 
 function tryFight() {
-  if (sitting || duelState) return;
+  if (sitting || ridingCar || duelState) return;
   let nearest = null, minDist = 15;
   for (const npc of npcPigeons) {
     const d = gamePigeon.position.distanceTo(npc.mesh.position);
@@ -1912,6 +1994,7 @@ function getSurfaceY(x, z) {
 }
 
 function trySit() {
+  if (ridingCar) return;
   if (sitting) { sitting = false; return; }
   let bestY = -Infinity; let snapX = gamePigeon.position.x; let snapZ = gamePigeon.position.z;
   for (const c of buildingColliders) {
@@ -2063,13 +2146,13 @@ function updateGame(dt) {
   }
 
   let ix = 0, iy = 0;
-  if (!sitting) {
+  if (!sitting && !ridingCar) {
     const kb = readKeyboard(); ix = kb.x; iy = kb.y;
     if (joy.active) { ix += joy.x; iy += joy.y; }
     const ilen = Math.hypot(ix, iy); if (ilen > 1) { ix /= ilen; iy /= ilen; }
   }
 
-  if (!sitting) {
+  if (!sitting && !ridingCar) {
     if (keys['Space']) pigeonY += ALT_SPEED * dt;
     if (keys['ControlLeft'] || keys['ControlRight'] || keys['ShiftLeft'] || keys['ShiftRight']) pigeonY -= ALT_SPEED * dt;
     pigeonY = Math.max(ALT_MIN, Math.min(ALT_MAX, pigeonY));
@@ -2078,16 +2161,20 @@ function updateGame(dt) {
   const fx = -Math.sin(camYaw); const fz = -Math.cos(camYaw); const rx = -fz; const rz = fx;
   const moveFactor = -iy; const worldX = fx * moveFactor + rx * ix; const worldZ = fz * moveFactor + rz * ix;
   const targetVX = worldX * st.speed; const targetVZ = worldZ * st.speed; const accel = 1 - Math.exp(-7 * dt);
-  pigeonVel.x += (targetVX - pigeonVel.x) * accel; pigeonVel.z += (targetVZ - pigeonVel.z) * accel;
+  if (!ridingCar) {
+    pigeonVel.x += (targetVX - pigeonVel.x) * accel; pigeonVel.z += (targetVZ - pigeonVel.z) * accel;
+  }
 
-  if (!sitting) { gamePigeon.position.x += pigeonVel.x * dt; gamePigeon.position.z += pigeonVel.z * dt; }
-  else pigeonVel.set(0, 0, 0);
+  if (!sitting && !ridingCar) { gamePigeon.position.x += pigeonVel.x * dt; gamePigeon.position.z += pigeonVel.z * dt; }
+  else if (!ridingCar) pigeonVel.set(0, 0, 0);
   
-  gamePigeon.position.x = THREE.MathUtils.clamp(gamePigeon.position.x, -WORLD, WORLD);
-  gamePigeon.position.z = THREE.MathUtils.clamp(gamePigeon.position.z, -WORLD, WORLD);
-  gamePigeon.position.y = pigeonY + (sitting ? 0 : Math.sin(gameTime * 2.2) * 0.25);
+  if (!ridingCar) {
+    gamePigeon.position.x = THREE.MathUtils.clamp(gamePigeon.position.x, -WORLD, WORLD);
+    gamePigeon.position.z = THREE.MathUtils.clamp(gamePigeon.position.z, -WORLD, WORLD);
+    gamePigeon.position.y = pigeonY + (sitting ? 0 : Math.sin(gameTime * 2.2) * 0.25);
+  }
 
-  if (!sitting) {
+  if (!sitting && !ridingCar) {
     const pigeonBottom = gamePigeon.position.y - 0.9;
     for (const c of buildingColliders) {
       if (pigeonBottom > c.maxY) continue; const pad = 1.2;
@@ -2121,16 +2208,29 @@ function updateGame(dt) {
   }
 
   const spd = Math.hypot(pigeonVel.x, pigeonVel.z);
-  if (spd > 1.2) {
-    const targetYaw = Math.atan2(pigeonVel.x, pigeonVel.z); let d = targetYaw - gamePigeon.rotation.y;
-    while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; gamePigeon.rotation.y += d * (1 - Math.exp(-9 * dt));
+  if (!ridingCar) {
+    if (spd > 1.2) {
+      const targetYaw = Math.atan2(pigeonVel.x, pigeonVel.z); let d = targetYaw - gamePigeon.rotation.y;
+      while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; gamePigeon.rotation.y += d * (1 - Math.exp(-9 * dt));
+    }
+    const bank = sitting ? 0 : THREE.MathUtils.clamp(-ix * 0.4, -0.5, 0.5);
+    gamePigeon.rotation.z += (bank - gamePigeon.rotation.z) * (1 - Math.exp(-6 * dt));
+    const pitchT = sitting ? 0 : THREE.MathUtils.clamp(-spd / st.speed * 0.22, -0.25, 0.25);
+    gamePigeon.rotation.x += (pitchT - gamePigeon.rotation.x) * (1 - Math.exp(-6 * dt));
   }
-  const bank = sitting ? 0 : THREE.MathUtils.clamp(-ix * 0.4, -0.5, 0.5);
-  gamePigeon.rotation.z += (bank - gamePigeon.rotation.z) * (1 - Math.exp(-6 * dt));
-  const pitchT = sitting ? 0 : THREE.MathUtils.clamp(-spd / st.speed * 0.22, -0.25, 0.25);
-  gamePigeon.rotation.x += (pitchT - gamePigeon.rotation.x) * (1 - Math.exp(-6 * dt));
 
-  if (sitting) {
+  /* ===== ЕЗДА НА МАШИНЕ: ПРИКЛЕИВАЕМ ГОЛУБЯ К КРЫШЕ ===== */
+  if (ridingCar) {
+    const c = ridingCar.mesh;
+    gamePigeon.position.set(c.position.x, c.position.y + 2.5, c.position.z);
+    gamePigeon.rotation.set(0, c.rotation.y, 0);
+    pigeonY = gamePigeon.position.y;
+    pigeonVel.set(0, 0, 0);
+    gamePigeonObj.legs.visible = true;
+    gamePigeonObj.legs.rotation.x = 0;
+    gamePigeonObj.lwing.rotation.z = 1.25;
+    gamePigeonObj.rwing.rotation.z = -1.25;
+  } else if (sitting) {
     gamePigeonObj.legs.visible = true; gamePigeonObj.legs.rotation.x = 0;
     gamePigeonObj.lwing.rotation.z = 1.25; gamePigeonObj.rwing.rotation.z = -1.25;
   } else {
@@ -2160,7 +2260,6 @@ function updateGame(dt) {
   poopCooldown -= dt;
   if ((poopBtnDown || keys['KeyE']) && poopCooldown <= 0 && (infiniteAmmo || ammo >= 1) && !sitting) { firePoop(); poopCooldown = 0.18; }
 
-  // САМОЛЁТЫ ЛЕТЯТ
   for (const p of planes) {
     p.mesh.position.x += p.speed * dt;
     if (p.mesh.position.x > 600) {
@@ -2181,17 +2280,33 @@ function updateGame(dt) {
         else { b.mesh.position.x += b.dirSign * b.speed * dt; if (b.mesh.position.x > WORLD + 20) b.mesh.position.x = -WORLD - 20; if (b.mesh.position.x < -WORLD - 20) b.mesh.position.x = WORLD + 20; }
       }
     }
-    // Колёса автобуса
     if (b.mesh.userData.wheels && b.stopTimer <= 0) {
       b.mesh.userData.wheels.forEach(w => { w.rotation.x += b.speed * dt / 0.6 * b.dirSign; });
     }
   }
 
-  // МАШИНЫ С КРУТЯЩИМИСЯ КОЛЁСАМИ
+  /* ===== МАШИНЫ: ДИСТАНЦИЯ + ДВИЖЕНИЕ ===== */
   for (const car of cars) {
+    // проверка безопасной дистанции до машин впереди на той же полосе
+    let minGap = Infinity;
+    for (const other of cars) {
+      if (other === car) continue;
+      if (other.alongZ !== car.alongZ) continue;
+      if (other.dirSign !== car.dirSign) continue;
+      if (other.roadC !== car.roadC) continue;
+      const dx = other.mesh.position.x - car.mesh.position.x;
+      const dz = other.mesh.position.z - car.mesh.position.z;
+      const along = car.alongZ ? dz * car.dirSign : dx * car.dirSign;
+      if (along > 0 && along < 60 && along < minGap) minGap = along;
+    }
+    if (minGap < 18) {
+      car.speed = car.baseSpeed * Math.max(0, (minGap - 6) / 12);
+    } else {
+      car.speed = car.baseSpeed;
+    }
+    
     if (car.alongZ) { car.mesh.position.z += car.dirSign * car.speed * dt; if (car.mesh.position.z > WORLD + 20) car.mesh.position.z = -WORLD - 20; if (car.mesh.position.z < -WORLD - 20) car.mesh.position.z = WORLD + 20; }
     else { car.mesh.position.x += car.dirSign * car.speed * dt; if (car.mesh.position.x > WORLD + 20) car.mesh.position.x = -WORLD - 20; if (car.mesh.position.x < -WORLD - 20) car.mesh.position.x = WORLD + 20; }
-    // Крутим колёса
     if (car.mesh.userData.wheels) {
       const wheelDelta = car.speed * dt / 0.45 * car.dirSign;
       car.mesh.userData.wheels.forEach(w => { w.rotation.x += wheelDelta; });
